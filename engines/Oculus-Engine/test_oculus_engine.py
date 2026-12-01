@@ -83,14 +83,17 @@ class DatabaseClient:
         self.assertIn("db_storage.py", fovea.peripheral_skeletons)
 
     def test_token_compression_ratio(self):
-        """Verifica che la compressione foveale abbatta il volume dei token (>75%)."""
+        """Verifica che la compressione foveale riduca realmente il volume dei caratteri rispetto al workspace."""
         fovea = self.engine.focus_saccadic_gaze(
             query="authentication",
             workspace_dir=self.temp_dir.name
         )
 
-        self.assertGreaterEqual(fovea.compression_ratio_pct, 75.0)
-        self.assertLess(fovea.compressed_char_count, fovea.original_char_count * 2)
+        self.assertGreater(fovea.original_char_count, 0)
+        self.assertLess(fovea.compressed_char_count, fovea.original_char_count)
+        expected_pct = round((1.0 - (fovea.compressed_char_count / fovea.original_char_count)) * 100.0, 1)
+        self.assertAlmostEqual(fovea.compression_ratio_pct, expected_pct, places=1)
+        self.assertGreater(fovea.compression_ratio_pct, 50.0)
 
     def test_sensory_proxy_anima_calibration(self):
         """Verifica che i parametri sensoriali guidino correttamente la fase di ANIMA."""

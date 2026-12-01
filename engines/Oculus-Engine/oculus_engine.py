@@ -188,11 +188,9 @@ class OculusEngine:
 
         # Estrazione del frammento ad alta risoluzione (Centro Foveale)
         focal_snippet = ""
-        orig_char_count = 0
         if best_file and os.path.exists(best_file):
             with open(best_file, "r", encoding="utf-8", errors="ignore") as f:
                 lines = f.readlines()
-            orig_char_count = sum(len(l) for l in lines)
 
             # Estrai solo le righe dei simboli più salienti
             target_sym = max(best_syms, key=lambda s: s.complexity_score) if best_syms else None
@@ -203,20 +201,31 @@ class OculusEngine:
             else:
                 focal_snippet = "".join(lines[:self.max_foveal_lines])
 
-        # Visione periferica sfocata a zero token: scheletro delle firme
+        # Calcolo reale della dimensione complessiva dei file indicizzati nel workspace
+        orig_char_count = 0
+        for f_path in self.symbol_table.keys():
+            if os.path.exists(f_path):
+                try:
+                    with open(f_path, "r", encoding="utf-8", errors="ignore") as f_all:
+                        orig_char_count += len(f_all.read())
+                except OSError:
+                    pass
+
+        # Visione periferica compressa: scheletro delle firme dei moduli non focali
         skeletons: Dict[str, List[str]] = {}
         for f_path, syms in self.symbol_table.items():
             if f_path != best_file:
                 bname = os.path.basename(f_path)
                 skeletons[bname] = [f"{s.kind} {s.name}({', '.join(s.args)})" for s in syms[:6]]
 
-        compressed_text = focal_snippet + json.dumps(skeletons)
+        peripheral_subset = dict(list(skeletons.items())[:5])
+        compressed_text = focal_snippet + json.dumps(peripheral_subset)
         comp_char_count = len(compressed_text)
 
-        token_reduction_pct = (
-            max(0.0, (1.0 - (comp_char_count / max(1, orig_char_count * 5))) * 100.0)
-            if orig_char_count > 0 else 85.0
-        )
+        if orig_char_count > 0:
+            token_reduction_pct = max(0.0, min(100.0, (1.0 - (comp_char_count / orig_char_count)) * 100.0))
+        else:
+            token_reduction_pct = 0.0
 
         entropy = self.compute_shannon_entropy(focal_snippet)
 
@@ -232,10 +241,10 @@ class OculusEngine:
             focal_file=best_file or "unknown",
             focal_symbols=best_syms[:4],
             focal_source_snippet=focal_snippet,
-            peripheral_skeletons=dict(list(skeletons.items())[:5]),
+            peripheral_skeletons=peripheral_subset,
             original_char_count=orig_char_count,
             compressed_char_count=comp_char_count,
-            compression_ratio_pct=round(min(96.0, max(75.0, token_reduction_pct)), 1),
+            compression_ratio_pct=round(token_reduction_pct, 1),
             sensory_entropy=round(entropy, 3),
             anima_calibration={
                 "action_beta": suggested_beta,
