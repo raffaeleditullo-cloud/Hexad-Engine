@@ -49,7 +49,7 @@ class NemesisThymusEngine:
     e memorizzare in modo permanente gli anticorpi contro bug e regressioni.
     """
 
-    DEFAULT_ANTIBODY_FILE = ".hexad/antibodies.json"
+    DEFAULT_ANTIBODY_FILE = ".hexad/thymus_antibodies.json"
 
     def __init__(self, workspace_dir: Optional[str] = None):
         self.workspace_dir = workspace_dir or os.getcwd()

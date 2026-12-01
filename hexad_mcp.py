@@ -822,7 +822,13 @@ def main():
                             category=cat,
                             description=desc
                         )
-                        res = asdict(ab)
+                        if ab is not None:
+                            res = asdict(ab)
+                        else:
+                            res = {
+                                "status": "REJECTED_EMPTY_SIGNATURE",
+                                "reason": "failure_signature non può essere vuota"
+                            }
                     else:
                         res = {"antibody_id": "AB_OFFLINE", "status": "THYMUS OFFLINE"}
                     sys.stdout.write(json.dumps(create_mcp_response(msg_id, {
